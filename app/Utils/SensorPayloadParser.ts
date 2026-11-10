@@ -1,4 +1,4 @@
-export type TipoLeitura = 'chuva' | 'clima' | 'ar' | 'generico'
+export type TipoLeitura = 'solo' | 'chuva' | 'clima' | 'ar' | 'generico'
 
 export type LeituraParseada = {
   tipo: TipoLeitura
@@ -13,8 +13,17 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+// Mesmas faixas do firmware do sensor de umidade; só usadas se o ESP32 não mandar o estado
+function classificarSolo(umidade: number | null): string | null {
+  if (umidade === null) return null
+  if (umidade < 20) return 'seco'
+  if (umidade <= 60) return 'umido'
+  return 'encharcado'
+}
+
 /**
  * Interpreta JSON do ESP32 ou da API.
+ * - Solo: { tipo: 'solo', umidade, estado, bruto }
  * - Chuva: { status, deltaV }
  * - Clima: { humidity, temperature }
  */
@@ -24,6 +33,28 @@ export function parseSensorPayload(
   topico?: string
 ): LeituraParseada {
   const base = { origem, topico, recebidoEm: new Date().toISOString() }
+
+  // Umidade do solo: o ESP32 já envia o estado classificado (seco / umido / encharcado).
+  // A porcentagem vai na chave "solo" do JSON, que é como o front reconhece o gráfico de solo.
+  if (payload.tipo === 'solo' || payload.umidade_solo !== undefined) {
+    const umidade = num(payload.umidade ?? payload.umidade_solo ?? payload.valor)
+    const estado = typeof payload.estado === 'string' ? payload.estado.trim().toLowerCase() : null
+    const estadoAtual = estado || classificarSolo(umidade)
+
+    return {
+      tipo: 'solo',
+      valor: umidade,
+      estadoAtual,
+      valorJson: {
+        ...base,
+        tipo: 'solo',
+        solo: umidade,
+        estado: estadoAtual,
+        // Firmware antigo mandava a leitura bruta do ADC em "valor" e a porcentagem em "umidade"
+        bruto: num(payload.bruto ?? payload.raw ?? (payload.umidade !== undefined ? payload.valor : undefined)),
+      },
+    }
+  }
 
   const humidity = num(payload.humidity ?? payload.umidade)
   const temperature = num(payload.temperature ?? payload.temperatura)

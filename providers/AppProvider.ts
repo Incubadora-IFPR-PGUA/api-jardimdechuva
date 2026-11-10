@@ -17,8 +17,17 @@ export default class AppProvider {
       return
     }
 
-    const { default: MqttService } = await import('App/Services/MqttService')
-    MqttService.connect()
+    // Único ponto que conecta ao broker. Liga sempre que houver MQTT_BROKER_URL;
+    // só MQTT_ENABLED=false (explícito) desliga.
+    const Env = this.app.container.use('Adonis/Core/Env')
+    if (Env.get('MQTT_ENABLED') === false) {
+      console.log('ℹ️  [MQTT] Desligado (MQTT_ENABLED=false)')
+    } else if (!Env.get('MQTT_BROKER_URL')) {
+      console.warn('⚠️  [MQTT] MQTT_BROKER_URL não está no .env; MQTT desligado')
+    } else {
+      const { default: MqttService } = await import('App/Services/MqttService')
+      MqttService.connect()
+    }
 
     const { default: printStartupBanner } = await import('App/Utils/StartupBanner')
     await printStartupBanner()

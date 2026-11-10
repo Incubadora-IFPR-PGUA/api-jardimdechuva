@@ -1,5 +1,9 @@
 # Integração ESP32 → Broker MQTT → API
 
+> **Atenção:** este checklist usa os tópicos antigos (`sensor_esp`, `sensor_clima`), mantidos só por
+> compatibilidade. Firmware novo publica em `jci/<org>/<jardim>/<MAC>/leituras` no formato de
+> [PAYLOAD-SENSORES.md](PAYLOAD-SENSORES.md). Os passos de broker, `.env` e testes continuam valendo.
+
 Checklist para fechar o fluxo completo com **dois sensores**: chuva e umidade/temperatura.
 
 ```text

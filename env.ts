@@ -18,5 +18,11 @@ export default Env.rules({
   MQTT_USER: Env.schema.string.optional(),
   MQTT_PASSWORD: Env.schema.string.optional(),
   MQTT_TOPICS: Env.schema.string.optional(),
+  MQTT_TLS_REJECT_UNAUTHORIZED: Env.schema.boolean.optional(),
   WEBHOOK_SECRET: Env.schema.string(),
+  SMTP_HOST: Env.schema.string.optional(),
+  SMTP_PORT: Env.schema.number.optional(),
+  SMTP_USERNAME: Env.schema.string.optional(),
+  SMTP_PASSWORD: Env.schema.string.optional(),
+  MAIL_FROM: Env.schema.string.optional(),
 })

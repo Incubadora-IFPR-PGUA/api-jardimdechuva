@@ -16,7 +16,8 @@ const authConfig: AuthConfig = {
         identifierKey: 'idUsuario', // era 'id'
         uids: ['email'],
         model: () => import('App/Models/Usuario'),
-        passwordColumnName: 'senha', // faltava essa linha
+        // O login usa JWT (AuthController + middleware jwtAuth), não este guard.
+        // O provider lucid do @adonisjs/auth v8 não tem opção para a coluna de senha ("senha").
       },
     },
   },

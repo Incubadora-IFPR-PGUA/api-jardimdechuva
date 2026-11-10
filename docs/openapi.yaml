@@ -19,8 +19,15 @@ info:
 
     Checklist de integração: [INTEGRACAO-ESP32-MQTT.md](INTEGRACAO-ESP32-MQTT.md)
 
-    ### Autenticação
-    Endpoints públicos no momento (sem JWT). Planeje auth antes de produção aberta.
+    ### Autenticação e permissões
+    Todas as rotas `/api/v1` exigem `Authorization: Bearer <access_token>`, exceto
+    `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` e `GET /convites/{token}/aceitar`.
+    Faça login, copie `data.access_token` e use o botão **Authorize**. O token dura 15 min
+    (renove com `POST /auth/refresh`).
+
+    Cada rota exige uma permissão, liberada conforme o cargo do usuário
+    (visitante < usuário < administrador < desenvolvedor). Sem ela a API responde **403**.
+    Matriz completa em `app/Utils/Permissoes.ts` e em [ROTAS.md](ROTAS.md).
   version: 1.0.0
   contact:
     name: Incubadora IFPR — Jardim de Chuva
@@ -30,6 +37,9 @@ servers:
     description: Desenvolvimento local
   - url: https://apijardimdechuva.incubadoraifpr.com.br
     description: Produção (VPS)
+
+security:
+  - bearerAuth: []
 
 tags:
   - name: Sistema
@@ -48,6 +58,7 @@ paths:
     get:
       tags: [Sistema]
       summary: Health check
+      security: []
       responses:
         '200':
           description: API online
@@ -59,6 +70,33 @@ paths:
                   hello:
                     type: string
                     example: world
+
+  /api/v1/auth/login:
+    post:
+      tags: [Sistema]
+      summary: Login (retorna access_token, refresh_token e o perfil de acesso)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, senha]
+              properties:
+                email:
+                  type: string
+                  example: usuario@exemplo.com
+                senha:
+                  type: string
+                  example: '********'
+      responses:
+        '200':
+          description: Login realizado — use data.access_token no botão Authorize
+        '401':
+          description: Credenciais inválidas
+        '403':
+          description: Usuário desativado
 
   /api/v1/usuarios:
     get:
@@ -523,6 +561,32 @@ paths:
         '204':
           description: Sem conteúdo
 
+  /api/v1/atuadores/{id}/acionar:
+    parameters:
+      - $ref: '#/components/parameters/IdPath'
+    post:
+      tags: [Atuadores]
+      summary: Ligar/desligar atuador (publica '1'/'0' no tópico MQTT de comando)
+      description: Exige a permissão `atuadores.acionar` (cargo usuário ou acima).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [acao]
+              properties:
+                acao:
+                  type: string
+                  enum: [ligar, desligar]
+      responses:
+        '200':
+          description: Comando enviado
+        '400':
+          description: Ação inválida
+        '403':
+          description: Sem permissão
+
   /api/v1/automacoes:
     get:
       tags: [Automações]
@@ -704,6 +768,12 @@ paths:
           description: Sem conteúdo
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   parameters:
     IdPath:
       name: id
@@ -931,11 +1001,20 @@ components:
 
     AlertaCreate:
       type: object
-      required: [idSensor]
+      required: [mensagem]
+      description: >-
+        Com idSensor o alerta vai para a organização do sensor. Sem sensor, o desenvolvedor informa
+        idOrganizacao; os demais usam a organização em que gerenciam alertas.
       properties:
+        idOrganizacao:
+          type: integer
+          description: Organização que recebe o alerta (só os usuários dela o veem)
         idSensor:
           type: integer
+          nullable: true
         mensagem:
           type: string
+          maxLength: 255
         nivel:
           type: string
+          enum: [baixo, medio, alto]

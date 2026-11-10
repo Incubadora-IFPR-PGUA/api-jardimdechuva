@@ -13,6 +13,14 @@ Documentação técnica dos nós sensores do projeto. Cada sensor tem uma ficha 
 
 **Legenda de status:** ✅ Produção · 🧪 Em teste · 📋 Planejado
 
+<!-- interno:início -->
+## JSON publicado
+
+Todas as placas publicam em `jci/<org>/<jardim>/<MAC>/leituras` um objeto com uma chave por sensor
+(`solo`, `clima`, `luz`, `ph`, `chuva`, `nivel`, `ar`). Padrão completo:
+[docs/PAYLOAD-SENSORES.md](https://github.com/Incubadora-IFPR-PGUA/jardimdechuva-api/blob/main/docs/PAYLOAD-SENSORES.md).
+<!-- interno:fim -->
+
 ## Como adicionar um sensor
 
 1. Copie `_template.md` para `nome-do-sensor.md`.

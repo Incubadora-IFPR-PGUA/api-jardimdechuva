@@ -42,7 +42,10 @@ export default class SensorsCheckTimeout extends BaseCommand {
       if (novoStatus === 'online') {
         this.logger.info(`Sensor ${sensor.idSensor} (${sensor.nome}) voltou: ${anterior} -> online`)
       } else {
+        // O alerta vai para a organização do sensor (só os usuários dela o veem)
+        const { default: Escopo } = await import('App/Services/EscopoOrganizacao')
         await Alerta.create({
+          idOrganizacao: await Escopo.organizacaoDoSensor(sensor.idSensor),
           idSensor: sensor.idSensor,
           nivel: novoStatus === 'offline' ? 'alto' : 'medio',
           mensagem: `Sensor "${sensor.nome}" sem leituras há mais de ${timeout}s (${sensor.modoLeitura}) — status: ${novoStatus}`,

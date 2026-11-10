@@ -1,40 +1,22 @@
 import Database from '@ioc:Adonis/Lucid/Database'
 import Automacao from 'App/Models/Automacao'
+import type { LeituraParseada } from 'App/Utils/SensorPayloadParser'
 
-export interface LeituraParseada {
-  tipo: 'chuva' | 'clima' | 'ar' | 'generico'
-  valor: number | null
-  estadoAtual: string | null
-  valorJson: Record<string, unknown>
-}
+export type { LeituraParseada }
 
 class AutomacaoEngineService {
   private cacheEstado: Map<number, string> = new Map()
 
-  public async avaliarLeitura(idSensor: number, leitura: LeituraParseada) {
+  /**
+   * Dispara as automações do sensor quando o estado da leitura MUDA (ex.: umido -> seco).
+   * `estadoAnteriorSalvo` é o estado gravado no banco antes desta leitura: com o cache vazio
+   * (API reiniciada) é ele que diz se houve mudança. Sem ele, a 1ª leitura só é memorizada.
+   */
+  public async avaliarLeitura(idSensor: number, leitura: LeituraParseada, estadoAnteriorSalvo?: string | null) {
     if (leitura.estadoAtual === null) {
       return
     }
 
-    const estadoAnterior = this.cacheEstado.get(idSensor)
-
-    // Primeira leitura do sensor: apenas registra no cache
-    if (estadoAnterior === undefined) {
-      this.cacheEstado.set(idSensor, leitura.estadoAtual)
-      return
-    }
-
-    // Só prossegue se houver mudança de estado (mudança de patamar)
-    if (estadoAnterior === leitura.estadoAtual) {
-      return
-    }
-
-    this.cacheEstado.set(idSensor, leitura.estadoAtual)
-
-    await this.executarAutomacoes(idSensor, leitura)
-  }
-
-  private async executarAutomacoes(idSensor: number, leitura: LeituraParseada) {
     const automacoes = await Automacao.query()
       .where('id_sensor', idSensor)
       .where('ativa', true)
@@ -45,6 +27,33 @@ class AutomacaoEngineService {
         acoesQuery.orderBy('ordem_execucao', 'asc')
       })
 
+    // Sem automação ativa não há o que disparar, e o estado não é memorizado: quando uma
+    // automação for ativada, a próxima leitura é avaliada do zero.
+    if (automacoes.length === 0) {
+      this.cacheEstado.delete(idSensor)
+      return
+    }
+
+    const estadoAnterior = this.cacheEstado.has(idSensor)
+      ? this.cacheEstado.get(idSensor)
+      : estadoAnteriorSalvo
+
+    this.cacheEstado.set(idSensor, leitura.estadoAtual)
+
+    // Sem referência alguma (nem cache nem banco): apenas memoriza
+    if (estadoAnterior === undefined) {
+      return
+    }
+
+    // Só prossegue se houver mudança de estado (mudança de patamar)
+    if (estadoAnterior === leitura.estadoAtual) {
+      return
+    }
+
+    await this.executarAutomacoes(idSensor, automacoes, leitura)
+  }
+
+  private async executarAutomacoes(idSensor: number, automacoes: Automacao[], leitura: LeituraParseada) {
     for (const automacao of automacoes) {
       const satisfeita = this.avaliarCondicoes(automacao.condicoes, leitura)
       if (satisfeita) {
@@ -146,32 +155,45 @@ class AutomacaoEngineService {
   }
 
   private async acionarAtuador(idAtuador: number, acao: string, payloadExtra: Record<string, any>) {
-    const atuador = await Database.from('atuadores').where('id_atuador', idAtuador).first()
-    
+    if (acao !== 'ligar' && acao !== 'desligar') {
+      console.warn(`⚠️ [Automacao] Ação "${acao}" inválida para o atuador ${idAtuador} (use ligar/desligar). Ignorada.`)
+      return
+    }
+
+    const atuador = await Database.from('atuadores').where('id_atuador', idAtuador).whereNull('deleted_at').first()
+
     if (!atuador) {
       console.warn(`⚠️ [Automacao] Atuador ${idAtuador} não encontrado. Ação ignorada.`)
       return
     }
 
-    const comando = {
-      acao,
-      ...payloadExtra
+    if (!atuador.mqtt_topico_comando) {
+      console.warn(`⚠️ [Automacao] Atuador ${idAtuador} sem 'mqtt_topico_comando' configurado.`)
+      return
+    }
+
+    const MqttService = (await import('App/Services/MqttService')).default
+    const ligar = acao === 'ligar'
+
+    // Mesmo formato do comando manual (POST /atuadores/:id/acionar): o firmware espera '1' / '0'
+    if (!MqttService.publish(atuador.mqtt_topico_comando, ligar ? '1' : '0')) {
+      console.warn(`⚠️ [Automacao] Broker desconectado: comando '${acao}' do atuador ${idAtuador} não foi enviado.`)
+      return
     }
 
     await Database.table('comandos_atuadores').insert({
       id_atuador: idAtuador,
-      comando: JSON.stringify(comando),
+      comando: JSON.stringify({ acao, valor: ligar ? 1 : 0, origem: 'automacao', ...payloadExtra }),
       enviado_em: new Date()
     })
 
-    const MqttService = (await import('App/Services/MqttService')).default
-    
-    if (atuador.mqtt_topico_comando) {
-      MqttService.publish(atuador.mqtt_topico_comando, comando)
-      console.log(`✅ [Automacao] Comando '${acao}' enfileirado para o atuador ${idAtuador}`)
-    } else {
-      console.warn(`⚠️ [Automacao] Atuador ${idAtuador} sem 'mqtt_topico_comando' configurado.`)
-    }
+    // O ESP32 confirma em .../status; até lá a tela já mostra o comando enviado
+    await Database.from('atuadores').where('id_atuador', idAtuador).update({
+      estado_atual: ligar ? 'LIGADO' : 'DESLIGADO',
+      updated_at: new Date(),
+    })
+
+    console.log(`✅ [Automacao] Comando '${acao}' enviado ao atuador ${idAtuador}`)
   }
 }
 

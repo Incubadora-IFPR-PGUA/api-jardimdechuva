@@ -6,9 +6,6 @@ Server.middleware.register([
 
 Server.middleware.registerNamed({
   auth: () => import('App/Middleware/Auth'),
-})
-
-Server.middleware.registerNamed({
-  auth: () => import('App/Middleware/Auth'),
-  jwtAuth: () => import('App/Middleware/JwtAuth'), // 👈 adiciona
+  jwtAuth: () => import('App/Middleware/JwtAuth'),
+  permissao: () => import('App/Middleware/Permissao'),
 })

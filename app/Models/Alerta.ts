@@ -1,7 +1,12 @@
 import { DateTime } from 'luxon'
 import { BaseModel, column, belongsTo, BelongsTo } from '@ioc:Adonis/Lucid/Orm'
 import Sensor from './Sensor'
+import Organizacao from './Organizacao'
 
+/**
+ * Alerta de uma organização: só os usuários dela o veem (o desenvolvedor vê todos).
+ * O sensor é opcional — sem ele, o alerta vale para a organização inteira.
+ */
 export default class Alerta extends BaseModel {
   public static table = 'alertas'
 
@@ -9,7 +14,10 @@ export default class Alerta extends BaseModel {
   public idAlerta: number
 
   @column()
-  public idSensor: number
+  public idOrganizacao: number | null
+
+  @column()
+  public idSensor: number | null
 
   @column()
   public mensagem: string | null
@@ -22,4 +30,7 @@ export default class Alerta extends BaseModel {
 
   @belongsTo(() => Sensor, { foreignKey: 'idSensor' })
   public sensor: BelongsTo<typeof Sensor>
+
+  @belongsTo(() => Organizacao, { foreignKey: 'idOrganizacao' })
+  public organizacao: BelongsTo<typeof Organizacao>
 }

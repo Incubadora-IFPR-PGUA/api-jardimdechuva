@@ -4,19 +4,19 @@ import Sensor from './Sensor'
 export default class ConfiguracaoSensor extends BaseModel {
   public static table = 'configuracoes_sensores'
 
-  @column({ isPrimary: true })
+  @column({ isPrimary: true, columnName: 'id_sensor' })
   public idSensor: number
 
-  @column()
+  @column({ columnName: 'intervalo_leitura' })
   public intervaloLeitura: number | null
 
-  @column()
+  @column({ columnName: 'valor_min' })
   public valorMin: number | null
 
-  @column()
+  @column({ columnName: 'valor_max' })
   public valorMax: number | null
 
-  @column()
+  @column({ columnName: 'alerta_ativo' })
   public alertaAtivo: boolean
 
   @belongsTo(() => Sensor, { foreignKey: 'idSensor' })

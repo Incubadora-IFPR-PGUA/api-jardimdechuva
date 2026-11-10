@@ -15,18 +15,14 @@
   },
   "preloads": [
     "./start/routes",
-    "./start/kernel",
-    "./start/hooks",
-    {
-	"file": "./start/mqtt",
-	"environment": ["web"]
-    }
+    "./start/kernel"
   ],
   "providers": [
     "./providers/AppProvider",
     "@adonisjs/core",
     "@adonisjs/lucid",
-    "@adonisjs/auth"
+    "@adonisjs/auth",
+    "@adonisjs/mail"
   ],
   "aceProviders": [
     "@adonisjs/repl"

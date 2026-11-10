@@ -46,9 +46,10 @@ _Encapsulamento / vedação para ambiente costeiro (maresia)._
 
 ## Firmware
 - **Biblioteca:** 
-- **Tópico MQTT:** 
-- **Payload publicado:**
+- **Tópico MQTT:** `jci/<org>/<jardim>/<MAC>/leituras`
+- **Payload publicado** (uma chave por sensor; ver [PAYLOAD-SENSORES.md](https://github.com/Incubadora-IFPR-PGUA/jardimdechuva-api/blob/main/docs/PAYLOAD-SENSORES.md)):
 ```json
-{}
+{ "<chave>": 0 }
 ```
+- **Cadastro:** palavra do nome do tipo de sensor que leva à chave (tabela do PAYLOAD-SENSORES.md).
 <!-- interno:fim -->

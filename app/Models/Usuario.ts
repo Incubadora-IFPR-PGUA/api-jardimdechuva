@@ -1,22 +1,12 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column, hasMany, manyToMany, HasMany, ManyToMany } from '@ioc:Adonis/Lucid/Orm'
-import Jardim from './Jardim'
-import Organizacao from './Organizacao'
-import Cargo from './Cargo'
-import LogSistema from './LogSistema'
-import Hash from '@ioc:Adonis/Core/Hash'
-import { beforeSave } from '@ioc:Adonis/Lucid/Orm' // adicione ao import existente
+import { BaseModel, column, manyToMany, ManyToMany } from '@ioc:Adonis/Lucid/Orm'
+import Organizacao from 'App/Models/Organizacao'
+import Cargo from 'App/Models/Cargo'
 
 export default class Usuario extends BaseModel {
-  @beforeSave()
-  public static async hashSenha(usuario: Usuario) {
-    if (usuario.$dirty.senha) {
-      usuario.senha = await Hash.make(usuario.senha)
-    }
-  }
   public static table = 'usuarios'
 
-  @column({ isPrimary: true })
+  @column({ isPrimary: true, columnName: 'id_usuario' })
   public idUsuario: number
 
   @column()
@@ -31,40 +21,36 @@ export default class Usuario extends BaseModel {
   @column()
   public ativo: boolean
 
-  @column()
+  @column({ columnName: 'avatar_url' })
   public avatarUrl: string | null
 
-  @column.dateTime({ autoCreate: true })
+  @column.dateTime({ autoCreate: true, columnName: 'created_at' })
   public createdAt: DateTime
 
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  @column.dateTime({ autoCreate: true, autoUpdate: true, columnName: 'updated_at' })
   public updatedAt: DateTime
 
-  @column.dateTime()
+  @column.dateTime({ columnName: 'deleted_at' })
   public deletedAt: DateTime | null
 
-  @hasMany(() => Jardim, { foreignKey: 'idUsuario' })
-  public jardins: HasMany<typeof Jardim>
-
+  // Relação N:N com Organizações trazendo o cargo da tabela pivô
   @manyToMany(() => Organizacao, {
     pivotTable: 'usuario_organizacoes',
     localKey: 'idUsuario',
     pivotForeignKey: 'id_usuario',
     relatedKey: 'idOrganizacao',
     pivotRelatedForeignKey: 'id_organizacao',
-    pivotColumns: ['id_cargo'],
+    pivotColumns: ['id_cargo']
   })
   public organizacoes: ManyToMany<typeof Organizacao>
 
+  // Relação N:N com Cargos via tabela usuario_organizacoes
   @manyToMany(() => Cargo, {
     pivotTable: 'usuario_organizacoes',
     localKey: 'idUsuario',
     pivotForeignKey: 'id_usuario',
     relatedKey: 'idCargo',
-    pivotRelatedForeignKey: 'id_cargo',
+    pivotRelatedForeignKey: 'id_cargo'
   })
   public cargos: ManyToMany<typeof Cargo>
-
-  @hasMany(() => LogSistema, { foreignKey: 'idUsuario' })
-  public logs: HasMany<typeof LogSistema>
 }

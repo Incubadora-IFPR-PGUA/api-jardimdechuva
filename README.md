@@ -10,6 +10,7 @@ API REST em **AdonisJS 5** + **TypeScript** + **MySQL** para o sistema **Jardim 
 | **OpenAPI YAML** | http://localhost:3333/docs/openapi.yaml |
 | **Rotas (referência)** | [docs/ROTAS.md](docs/ROTAS.md) |
 | **Integração ESP32 + MQTT** | [docs/INTEGRACAO-ESP32-MQTT.md](docs/INTEGRACAO-ESP32-MQTT.md) |
+| **JSON das leituras (padrão)** | [docs/PAYLOAD-SENSORES.md](docs/PAYLOAD-SENSORES.md) |
 
 ## Próximos passos — fechar ESP32 → Broker → API
 
@@ -93,10 +94,13 @@ Ao subir, o terminal exibe URLs, status do MySQL e rotas principais.
 | `PORT` | Porta HTTP (padrão 3333) |
 | `APP_KEY` | Chave da aplicação Adonis |
 | `MYSQL_*` | Conexão MySQL |
-| `MQTT_ENABLED` | `true` para escutar ESP32 via MQTT |
+| `MQTT_ENABLED` | O MQTT liga sempre que houver `MQTT_BROKER_URL`; `false` desliga |
 | `MQTT_BROKER_URL` | Ex.: `mqtts://host:8883` |
-| `MQTT_USER` / `MQTT_PASSWORD` | Credenciais Mosquitto |
+| `MQTT_USER` / `MQTT_PASSWORD` | Credenciais Mosquitto (só no `.env`, nunca no código) |
 | `MQTT_TOPICS` | Tópicos separados por vírgula |
+| `MQTT_TLS_REJECT_UNAUTHORIZED` | Padrão `false` — **verificar certificado**: o do broker (8883) venceu em 05/10/2026; após renovar, use `true` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USERNAME` / `SMTP_PASSWORD` | E-mail dos convites (opcional) |
+| `MAIL_FROM` | Remetente dos convites |
 
 Ver [.env.example](.env.example).
 
@@ -110,12 +114,21 @@ Postman/React ──HTTP POST──► LeituraSensorController ─────�
 
 ### Sensores ESP32 (MQTT)
 
+Padrão atual: cada placa publica em `jci/<org>/<jardim>/<MAC>/leituras` um objeto com **uma chave por
+sensor**, escolhida pelo nome do tipo de sensor:
+
+```json
+{ "solo": { "umidade": 35, "estado": "umido" }, "clima": { "temperatura": 24.8, "umidade": 65 }, "luz": 523 }
+```
+
+Chaves, formatos e regras: **[docs/PAYLOAD-SENSORES.md](docs/PAYLOAD-SENSORES.md)**.
+
+Tópicos antigos (só compatibilidade; aqui `sensores.mqtt_topico_leitura` deve ser igual ao tópico):
+
 | Sensor | Tópico | JSON |
 |--------|--------|------|
 | Chuva | `sensor_esp` | `{ "status": "chuva", "deltaV": 0.42 }` |
 | Umidade/temp | `sensor_clima` | `{ "humidity": 65, "temperature": 24.8 }` |
-
-No banco, `sensores.mqtt_topico_leitura` deve ser **igual** ao tópico do ESP32.
 
 ### Leituras via HTTP (testes / front)
 

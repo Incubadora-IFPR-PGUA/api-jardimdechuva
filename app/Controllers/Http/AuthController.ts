@@ -6,6 +6,7 @@ import { string } from '@ioc:Adonis/Core/Helpers'
 import { DateTime } from 'luxon'
 import jwt from 'jsonwebtoken'
 import Env from '@ioc:Adonis/Core/Env'
+import PerfilAcessoService from 'App/Services/PerfilAcessoService'
 
 export default class AuthController {
   public async login({ request, response }: HttpContextContract) {
@@ -30,6 +31,10 @@ export default class AuthController {
       return response.unauthorized({ message: 'Credenciais inválidas', status: 401 })
     }
 
+    if (!(usuario.ativo ?? true)) {
+      return response.forbidden({ message: 'Usuário desativado. Procure um administrador.', status: 403 })
+    }
+
     const tokenPayload = { idUsuario: usuario.idUsuario, email: usuario.email }
     const accessToken = jwt.sign(tokenPayload, Env.get('APP_KEY'), { expiresIn: '15m' })
 
@@ -40,11 +45,13 @@ export default class AuthController {
       expiraEm: DateTime.now().plus({ days: 30 }),
     })
 
+    const perfil = await PerfilAcessoService.carregar(usuario.idUsuario)
+
     return response.ok({
       data: {
         access_token: accessToken,
         refresh_token: refreshTokenString,
-        usuario: usuario.serialize(),
+        usuario: { ...usuario.serialize(), perfil },
       },
       message: 'Login realizado',
       status: 200,
@@ -63,7 +70,15 @@ export default class AuthController {
       return response.unauthorized({ message: 'Refresh token inválido ou expirado', status: 401 })
     }
 
-    const usuario = await Usuario.findOrFail(refreshToken.idUsuario)
+    const usuario = await Usuario.query()
+      .where('id_usuario', refreshToken.idUsuario)
+      .whereNull('deleted_at')
+      .first()
+
+    if (!usuario || !(usuario.ativo ?? true)) {
+      return response.unauthorized({ message: 'Usuário inativo ou removido', status: 401 })
+    }
+
     const tokenPayload = { idUsuario: usuario.idUsuario, email: usuario.email }
     const newAccessToken = jwt.sign(tokenPayload, Env.get('APP_KEY'), { expiresIn: '15m' })
 
@@ -86,23 +101,18 @@ export default class AuthController {
     return response.ok({ data: null, message: 'Logout realizado', status: 200 })
   }
 
-  public async me({ request, response }: HttpContextContract) {
-    const authHeader = request.header('authorization')
-    if (!authHeader) {
-      return response.unauthorized({ message: 'Token não fornecido', status: 401 })
-    }
-    const token = authHeader.replace('Bearer ', '')
+  // A rota passa pelo jwtAuth, que já validou o token e carregou o usuário e o perfil
+  public async me({ usuarioLogado, perfilAcesso, response }: HttpContextContract) {
+    const usuario = await Usuario.query()
+      .where('id_usuario', usuarioLogado!.idUsuario)
+      .preload('organizacoes')
+      .preload('cargos')
+      .firstOrFail()
 
-    try {
-      const payload = jwt.verify(token, Env.get('APP_KEY')) as any
-      const usuario = await Usuario.query()
-        .where('idUsuario', payload.idUsuario)
-        .preload('organizacoes')
-        .preload('cargos')
-        .firstOrFail()
-      return response.ok({ data: usuario, message: 'Usuário logado', status: 200 })
-    } catch (e) {
-      return response.unauthorized({ message: 'Token inválido', status: 401 })
-    }
+    return response.ok({
+      data: { ...usuario.serialize(), perfil: perfilAcesso },
+      message: 'Usuário logado',
+      status: 200,
+    })
   }
 }

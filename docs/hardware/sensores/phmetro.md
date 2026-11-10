@@ -68,11 +68,12 @@ O sinal analógico do PH4502C é lido através de um **conversor ADC ADS1115** (
 - **Biblioteca:** Adafruit ADS1X15 (leitura do ADS1115 via I²C) + conversão tensão→pH no código
 - **Endereço I²C do ADS1115:** 0x48
 - **Canal usado:** A0
-- **Tópico MQTT:** _a confirmar_
-- **Payload publicado:**
+- **Tópico MQTT:** `jci/<org>/<jardim>/<MAC>/leituras`
+- **Payload publicado** (chave `ph`; padrão em [PAYLOAD-SENSORES.md](https://github.com/Incubadora-IFPR-PGUA/jardimdechuva-api/blob/main/docs/PAYLOAD-SENSORES.md)):
 ```json
-{ "sensor": "phmetro", "ph": 0.0 }
+{ "ph": 6.8 }
 ```
+- **Cadastro:** tipo de sensor com "pH" no nome.
 
 > **Nota sobre o ADS1115:** componente interno de comunicação (conversor ADC), não é um sensor. Serve de ponte entre a saída analógica do pHmetro e o barramento I²C do ESP32. Documentado aqui por ser parte da cadeia de leitura do pH — não aparece na documentação do cliente.
 <!-- interno:fim -->

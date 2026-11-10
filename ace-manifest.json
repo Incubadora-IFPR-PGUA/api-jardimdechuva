@@ -35,6 +35,33 @@
       "aliases": [],
       "flags": []
     },
+    "dispositivos:vincular-mac": {
+      "settings": {
+        "loadApp": true,
+        "stayAlive": false
+      },
+      "commandPath": "./commands/VincularMac",
+      "commandName": "dispositivos:vincular-mac",
+      "description": "Grava o MAC do ESP32 no dispositivo e atualiza os tópicos MQTT (jci/<org>/<jardim>/<MAC>)",
+      "args": [
+        {
+          "type": "string",
+          "propertyName": "idDispositivo",
+          "name": "idDispositivo",
+          "required": true,
+          "description": "ID do dispositivo (tela Dispositivos)"
+        },
+        {
+          "type": "string",
+          "propertyName": "mac",
+          "name": "mac",
+          "required": true,
+          "description": "MAC mostrado no Monitor Serial do ESP32, ex.: A4:CF:12:8B:9C:01"
+        }
+      ],
+      "aliases": [],
+      "flags": []
+    },
     "dump:rcfile": {
       "settings": {},
       "commandPath": "@adonisjs/core/build/commands/DumpRc",

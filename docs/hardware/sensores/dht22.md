@@ -48,9 +48,10 @@ Sensor **não é à prova d'água** — o elemento sensor precisa de contato com
 
 ## Firmware
 - **Biblioteca:** DHT sensor library (Adafruit) ou equivalente
-- **Tópico MQTT:** _a confirmar_
-- **Payload publicado:**
+- **Tópico MQTT:** `jci/<org>/<jardim>/<MAC>/leituras`
+- **Payload publicado** (chave `clima`; padrão em [PAYLOAD-SENSORES.md](https://github.com/Incubadora-IFPR-PGUA/jardimdechuva-api/blob/main/docs/PAYLOAD-SENSORES.md)):
 ```json
-{ "sensor": "dht22", "temperatura": 0.0, "umidade": 0.0 }
+{ "clima": { "temperatura": 24.8, "umidade": 65.0 } }
 ```
+- **Cadastro:** tipo de sensor com "Temperatura", "Clima" ou "DHT" no nome.
 <!-- interno:fim -->

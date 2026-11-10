@@ -3,11 +3,21 @@ import { schema, rules } from '@ioc:Adonis/Core/Validator'
 import LeituraSensor from 'App/Models/LeituraSensor'
 import LeituraSensorService from 'App/Services/LeituraSensorService'
 import { parseSensorPayload } from 'App/Utils/SensorPayloadParser'
+import type { PerfilAcesso } from 'App/Services/PerfilAcessoService'
+import Escopo from 'App/Services/EscopoOrganizacao'
 
 export default class LeituraSensorController {
-  public async index({ request, response }: HttpContextContract) {
-    const { idSensor, limit = 100 } = request.qs()
+  /** Leituras de sensores das organizações do usuário (desenvolvedor vê todas). */
+  private visiveis(perfil: PerfilAcesso) {
     const query = LeituraSensor.query()
+    const escopo = Escopo.visiveis(perfil)
+    if (escopo !== null) query.whereIn('id_sensor', Escopo.subSensores(escopo))
+    return query
+  }
+
+  public async index({ request, response, perfilAcesso }: HttpContextContract) {
+    const { idSensor, limit = 100 } = request.qs()
+    const query = this.visiveis(perfilAcesso!)
       .preload('sensor', (q) => q.preload('tipoSensor'))
       .orderBy('data_hora', 'desc')
       .limit(Number(limit) || 100)
@@ -111,10 +121,10 @@ export default class LeituraSensorController {
    * Obtém leituras formatadas de sensores de chuva para visualização/gráficos.
    * GET /api/v1/leituras/chuva
    */
-  public async obterChuva({ request, response }: HttpContextContract) {
+  public async obterChuva({ request, response, perfilAcesso }: HttpContextContract) {
     const { idSensor, dataInicio, dataFim, limit = 100 } = request.qs()
 
-    const query = LeituraSensor.query()
+    const query = this.visiveis(perfilAcesso!)
       .preload('sensor', (q) => q.preload('tipoSensor'))
       .where((q) => {
         q.whereRaw("JSON_UNQUOTE(JSON_EXTRACT(valor_json, '$.tipo')) = ?", ['chuva'])
@@ -162,10 +172,10 @@ export default class LeituraSensorController {
    * Obtém leituras formatadas de clima (temperatura e umidade) para visualização/gráficos.
    * GET /api/v1/leituras/clima
    */
-  public async obterClima({ request, response }: HttpContextContract) {
+  public async obterClima({ request, response, perfilAcesso }: HttpContextContract) {
     const { idSensor, dataInicio, dataFim, limit = 100 } = request.qs()
 
-    const query = LeituraSensor.query()
+    const query = this.visiveis(perfilAcesso!)
       .preload('sensor', (q) => q.preload('tipoSensor'))
       .where((q) => {
         q.whereRaw("JSON_UNQUOTE(JSON_EXTRACT(valor_json, '$.tipo')) = ?", ['clima'])
@@ -249,10 +259,10 @@ export default class LeituraSensorController {
    * Obtém leituras formatadas de qualidade do ar para visualização/gráficos.
    * GET /api/v1/leituras/ar
    */
-  public async obterAr({ request, response }: HttpContextContract) {
+  public async obterAr({ request, response, perfilAcesso }: HttpContextContract) {
     const { idSensor, dataInicio, dataFim, limit = 100 } = request.qs()
 
-    const query = LeituraSensor.query()
+    const query = this.visiveis(perfilAcesso!)
       .preload('sensor', (q) => q.preload('tipoSensor'))
       .where((q) => {
         // Dados novos: campo tipo = 'ar' gravado pelo parser
@@ -319,8 +329,8 @@ export default class LeituraSensorController {
     return response.ok(formatadas)
   }
 
-  public async show({ params, response }: HttpContextContract) {
-    const leitura = await LeituraSensor.query()
+  public async show({ params, response, perfilAcesso }: HttpContextContract) {
+    const leitura = await this.visiveis(perfilAcesso!)
       .where('id_leitura', params.id)
       .preload('sensor', (q) => q.preload('tipoSensor'))
       .firstOrFail()
